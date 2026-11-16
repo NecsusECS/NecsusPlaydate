@@ -61,9 +61,13 @@ proc defineRotAnim*[SheetId, Anims, Keyframes](
 type RotationMutation = tuple[rotation, sourceFrameCount, baseCellIdx: int32]
   ## Defines the mutation being calculated for a game object
 
+proc bucketAngle*(bucket: int32): FPInt =
+  ## The angle in degrees at which the sprites for a rotation bucket are drawn
+  360.fp / ROTATIONS.fp * bucket
+
 proc angle(mutate: RotationMutation): FPInt =
   ## The angle in degress at which a mutation is happening
-  360.fp / ROTATIONS.fp * mutate.rotation
+  mutate.rotation.bucketAngle
 
 const RESIZE_RATIO = 1.0
   ## Game objects are resized as they are rotated to improve the precision of the rotation
