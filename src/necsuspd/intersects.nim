@@ -59,16 +59,17 @@ proc intersection*(segment: Segment, circle: Circle): Option[FPVec2] =
   if discriminant < 0:
     return none(FPVec2)
 
-  # Tangent case
+  # Tangent case. The touching point is returned as is: rounding `t` can leave it
+  # just off the edge, so an exact on-the-circle check would reject it
   if discriminant == 0:
     let t = -bCoeff / (fp(2) * aCoeff)
     return
       if t >= fp(0) and t <= fp(1):
-        Point.init(segment.a + delta * t).intersection(circle)
+        some(segment.a + delta * t)
       else:
         none(FPVec2)
 
-  let sqrtDisc = sqrt(discriminant).toInt().fp()
+  let sqrtDisc = FPInt(sqrt(discriminant).toFp32().int32)
   let twoA = fp(2) * aCoeff
 
   # t1 and t2 are the parametric positions along the segment where it intersects the circle.

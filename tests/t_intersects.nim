@@ -1,4 +1,4 @@
-import std/[unittest, options], necsuspd/[intersects, fpvec], fixedpoint
+import std/[unittest, options], necsuspd/[intersects, fpvec], fixedpoint, vmath
 
 suite "intersects(point, circle)":
   test "point exactly on the circle's edge":
@@ -69,6 +69,13 @@ suite "intersects(segment, circle)":
       intersection(segment(fpvec2(2, 0), fpvec2(2, 0)), circle(fpvec2(1, 0), fp(1))) ==
         some(fpvec2(2, 0))
     )
+
+  test "entry point keeps the square root's fraction":
+    let hit =
+      intersection(segment(fpvec2(0, 0), fpvec2(4, 0)), circle(fpvec2(2.0, 0.5), fp(1)))
+    check(hit.isSome)
+    # Enters at x = 2 - sqrt(0.75) ≈ 1.134
+    check(abs(hit.get.x.toFloat - 1.134) < 0.05)
 
   test "A line that should not intersect a circle":
     let line = segment(fpvec2(56.0, 104.0), fpvec2(156.0, 121.1875))
