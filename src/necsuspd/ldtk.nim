@@ -206,15 +206,21 @@ proc extractDrawInstructions*(
       result.layers.add(layerDraw)
 
 proc drawLevel*[Sheets, Images: enum](
-    instructions: LdtkLevelDraw[Sheets, Images], assets: SharedOrT[AssetBag]
+    instructions: LdtkLevelDraw[Sheets, Images],
+    assets: SharedOrT[AssetBag],
+    size: IVec2 = ivec2(instructions.width, instructions.height),
+    tileOffset: IVec2 = ivec2(0, 0),
 ): LCDBitmap =
-  result = playdate.graphics.newBitmap(
-    instructions.width.int, instructions.height.int, kColorBlack
-  )
+  ## Draws a level into a bitmap of the given size. The background image goes at
+  ## the bitmap's top-left corner, while every tile is shifted by `tileOffset`, so
+  ## the tiles can sit somewhere other than flush with the background.
+  result = playdate.graphics.newBitmap(size.x.int, size.y.int, kColorBlack)
   result.drawContext:
     playdate.graphics.setDrawMode(kDrawModeCopy)
     assets.unwrap.asset(instructions.bgImage).draw(0, 0, instructions.bgFlip)
     for layer in instructions.layers:
       let sheet = assets.unwrap.sheet(layer.sheet)
       for tile in layer.tiles:
-        sheet.getBitmap(tile.tileId.int).draw(tile.x.int, tile.y.int, tile.flip)
+        sheet.getBitmap(tile.tileId.int).draw(
+          tile.x.int + tileOffset.x, tile.y.int + tileOffset.y, tile.flip
+        )
