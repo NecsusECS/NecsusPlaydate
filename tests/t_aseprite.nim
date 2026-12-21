@@ -1,4 +1,9 @@
-import std/[unittest, options], necsuspd/[aseprite, triggerBox], vmath
+import
+  std/[unittest, options],
+  necsuspd/[triggerBox],
+  necsuspd/aseprite {.all.},
+  std/tables,
+  vmath
 
 # Helper for building a rectangle
 proc rect(h, w, x, y: int): AseRectangle =
@@ -46,8 +51,7 @@ proc makeAseLayer(
 
 # Helper for creating an AseSliceKey
 proc makeAseSliceKey(h: int = 10, w: int = 20, x: int = 5, y: int = 15): AseSliceKey =
-  AseSliceKey(bounds: rect(h, w, x, y), frame: 0)
-    # frame will be set by makeAseSlice
+  AseSliceKey(bounds: rect(h, w, x, y), frame: 0) # frame will be set by makeAseSlice
 
 # Helper for creating an AseSlice (now uses varargs for keys)
 proc makeAseSlice(
@@ -269,3 +273,21 @@ suite "Aseprite SpriteSheet Utilities":
 
   test "slicePointFromCenter returns none for missing slice":
     check sheet.slicePointFromCenter("MissingSlice").isNone
+
+  test "findKeyframes ignores cel data that names no keyframe":
+    type OnlyKeyframe = enum
+      Done
+
+    let keyframeSheet = makeSpriteSheet(
+      layers = @[
+        makeAseLayer(
+          cels = @[
+            AseCel(frame: 4, data: some("Planted")),
+            AseCel(frame: 7, data: some("Done")),
+          ]
+        )
+      ]
+    )
+    let table = findKeyframes[OnlyKeyframe](keyframeSheet, {})
+    check table.len == 1
+    check table[7] == Done

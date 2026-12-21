@@ -183,12 +183,9 @@ proc findKeyframes[K: enum](sheet: SpriteSheet, ignore: set[K]): KeyframeTable[K
 
   for layer in sheet.meta.layers:
     for cel in layer.cels:
-      try:
-        let parsed = strToEnum[K](cel.data.userData)
+      findEnum[K](cel.data.userData).withValue(parsed):
         usedKeyframes.incl(parsed)
         result[cel.frame.int32] = parsed
-      except:
-        discard
 
   for key in K:
     if key notin usedKeyframes and key notin ignore:
