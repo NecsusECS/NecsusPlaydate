@@ -203,6 +203,20 @@ proc newHEDrawable*(
   )
   register(result.drawItem)
 
+proc copyPadded*(d: Drawable, padding: int32): Drawable =
+  ## Creates a drawable that looks the same and is in the same place, but has its own
+  ## copy of the image with `padding` transparent pixels on every side. Anything linked
+  ## to the original is linked to the copy as well, rather than being copied.
+  result = Drawable(
+    anchorOffset: d.anchorOffset,
+    manualOffset: d.manualOffset,
+    absolutePos: d.absolutePos,
+    link: d.link,
+    stale: true,
+    drawItem: d.drawItem.copyPadded(padding),
+  )
+  register(result.drawItem)
+
 proc newAssetDrawable*[A](
     assets: SharedOrT[AssetTable[A]],
     asset: A,
