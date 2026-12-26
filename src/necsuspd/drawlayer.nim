@@ -208,6 +208,11 @@ proc rawBits(data: BitmapDataObj): RawBits =
     rowbytes: data.rowbytes.int32,
   )
 
+proc row*(bits: RawBits, y: int32): ptr UncheckedArray[uint32] {.inline.} =
+  ## A row of pixels as words. The leftmost pixel is the high bit of the first byte, so
+  ## a word needs its bytes swapped before its pixels can be shifted
+  cast[ptr UncheckedArray[uint32]](addr bits.data[y * bits.rowbytes])
+
 proc rawBits*(item: DrawItem): tuple[image, mask: RawBits] =
   ## Direct access to the pixels of an item, which must have a mask. Changes are visible
   ## to everything that shares the image, so use `copyPadded` first. Transparent margins

@@ -2,12 +2,12 @@ import
   necsuspd/[
     achievements, alignment, anchor, anim, aseprite, assetBag, autoalign, awards,
     either, boxelem, c, carousel, circle, crankAlert, crankData, cursor, data_bundle,
-    debounce, debug, djikstra, draw, drawable, easing, fade, files, findDir, flowfield,
-    fpvec, glow, init, inputs, layout, lightning, loading, moveTo, multistep, obfuscate,
-    particles, percent, pool, positioned, pulse, rand, hebitmap, shake, singleton,
-    textwrap, time, timer, treeSeq, triggerBox, types, util, vec_tools, viewport,
-    visibleState, choices, intersects, rotations, raycasts, paused, beam, beamfx, ldtk,
-    ldtk_draw, zone_fill, drawlayer, steps, suspend,
+    debounce, debug, dissolve, djikstra, draw, drawable, easing, fade, files, findDir,
+    flowfield, fpvec, glow, init, inputs, layout, lightning, loading, moveTo, multistep,
+    obfuscate, particles, percent, pool, positioned, pulse, rand, hebitmap, shake,
+    singleton, textwrap, time, timer, treeSeq, triggerBox, types, util, vec_tools,
+    viewport, visibleState, choices, intersects, rotations, raycasts, paused, beam,
+    beamfx, ldtk, ldtk_draw, zone_fill, drawlayer, steps, suspend,
   ]
 
 export achievements
@@ -31,6 +31,7 @@ export cursor
 export data_bundle
 export debounce
 export debug
+export dissolve
 export djikstra
 export draw
 export drawable
