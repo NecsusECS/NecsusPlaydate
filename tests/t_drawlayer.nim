@@ -1,4 +1,8 @@
-import std/unittest, necsuspd/[drawlayer, hebitmap], necsuspd/stubs/graphics, vmath
+import
+  std/[importutils, unittest],
+  necsuspd/[drawlayer, hebitmap],
+  necsuspd/stubs/graphics,
+  vmath
 
 proc makeLCDItem(z: int16, visible = true): DrawItem =
   return newDrawItem(newImage("t", 4, 4, kColorWhite), z, visible)
@@ -104,3 +108,67 @@ suite "drawSprites":
     discard graphicActions()
     drawSprites()
     check "clearClipRect()" notin graphicActions()
+
+suite "copyPadded":
+  privateAccess(DrawItemObj)
+
+  test "HE copies keep their place, and share nothing with the source":
+    let item = makeHEItem(3)
+    item.moveTo(ivec2(50, 60))
+    item.flipY = true
+    let copied = item.copyPadded(10)
+    check copied.he != item.he
+    check copied.dimens == ivec2(24, 24)
+    check copied.pos == ivec2(40, 50)
+    check copied.zIndex == 3
+    check copied.flipY
+    check item.dimens == ivec2(4, 4)
+    check item.pos == ivec2(50, 60)
+
+  test "LCD copies draw the source inside of the padding":
+    let item = makeLCDItem(0)
+    item.moveTo(ivec2(50, 60))
+    discard graphicActions()
+    let copied = item.copyPadded(10)
+    check "drawBitmap(anon, name: t, x: 10, y: 10)" in graphicActions()
+    check copied.lcd != item.lcd
+    check copied.dimens == ivec2(24, 24)
+    check copied.pos == ivec2(40, 50)
+
+  test "the clipped region still covers the same pixels":
+    let item = makeLCDItem(0)
+    item.clipTo(ivec2(1, 2), ivec2(3, 2))
+    let copied = item.copyPadded(10)
+    check copied.pos + copied.clipPos == item.pos + item.clipPos
+    check copied.clipSize == item.clipSize
+
+  test "copies aren't registered":
+    resetDrawLayer()
+    discard makeHEItem(0).copyPadded(1)
+    check gDrawLayer.len == 0
+
+suite "rawBits":
+  test "gives access to the pixels that get drawn":
+    let (image, mask) = makeHEItem(0).copyPadded(2).rawBits
+    check (image.width, image.height, image.rowbytes) == (8'i32, 8'i32, 4'i32)
+    check (mask.width, mask.height, mask.rowbytes) == (8'i32, 8'i32, 4'i32)
+    for y in 0 ..< 8:
+      let expected = if y in 2 .. 5: 0b00111100'u8 else: 0'u8
+      check image.data[y * 4] == expected
+      check mask.data[y * 4] == expected
+
+suite "setImage from another item":
+  privateAccess(DrawItemObj)
+
+  test "shares the image and updates the size":
+    for (item, source) in [
+      (makeHEItem(0), makeHEItem(0).copyPadded(5)),
+      (makeLCDItem(0), makeLCDItem(0).copyPadded(5)),
+    ]:
+      item.setImage(source)
+      check item.dimens == ivec2(14, 14)
+      case item.kind
+      of dikHE:
+        check item.he == source.he
+      of dikLCD:
+        check item.lcd == source.lcd

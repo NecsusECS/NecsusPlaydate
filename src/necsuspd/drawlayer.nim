@@ -1,4 +1,4 @@
-import import_playdate, hebitmap, vmath, util
+import import_playdate, hebitmap, vmath, util, std/importutils
 
 type
   DrawItemKind* = enum
@@ -24,6 +24,12 @@ type
     of dikLCD: lcd: LCDBitmap
 
   DrawItem* = ref DrawItemObj
+
+  RawBits* = object
+    ## A view of the raw bits in a 1-bit image. The leftmost pixel is the high bit of
+    ## the first byte, and rows are padded to 32 bits
+    data*: ptr UncheckedArray[uint8]
+    width*, height*, rowbytes*: int32
 
 proc calcSize(lcd: LCDBitmap): IVec2 =
   let size = lcd.getSize
@@ -162,6 +168,69 @@ proc setImage*(item: DrawItem, img: LCDBitmap) {.inline.} =
 proc setImage*(item: DrawItem, img: HEBitmap) {.inline.} =
   item.he = img
   item.size = img.calcSize
+
+proc setImage*(item, source: DrawItem) {.inline.} =
+  ## Shows the same image as another item, which must be of the same kind
+  case source.kind
+  of dikHE:
+    item.setImage(source.he)
+  of dikLCD:
+    item.setImage(source.lcd)
+
+proc copyPadded(source: LCDBitmap, padding: int32): LCDBitmap =
+  result = playdate.graphics.newBitmap(
+    source.width + padding * 2, source.height + padding * 2, kColorClear
+  )
+  playdate.graphics.pushContext(result)
+  source.draw(padding, padding, kBitmapUnflipped)
+  playdate.graphics.popContext()
+
+proc copyPadded*(item: DrawItem, padding: int32): DrawItem =
+  ## Creates an unregistered item that looks the same and is in the same place, but has
+  ## its own copy of the image with `padding` transparent pixels on every side. The
+  ## copy always has a mask.
+  result = DrawItem()
+  result[] = item[]
+  case item.kind
+  of dikHE:
+    result.setImage(item.he.copy(padding))
+  of dikLCD:
+    result.setImage(item.lcd.copyPadded(padding))
+  result.pos = item.pos - ivec2(padding, padding)
+  result.clipPos = item.clipPos + ivec2(padding, padding)
+
+proc rawBits(data: BitmapDataObj): RawBits =
+  assert(data.rowbytes mod 4 == 0, "Rows must be padded to 32 bits")
+  RawBits(
+    data: data.data,
+    width: data.width.int32,
+    height: data.height.int32,
+    rowbytes: data.rowbytes.int32,
+  )
+
+proc rawBits*(item: DrawItem): tuple[image, mask: RawBits] =
+  ## Direct access to the pixels of an item, which must have a mask. Changes are visible
+  ## to everything that shares the image, so use `copyPadded` first. Transparent margins
+  ## that an `HEBitmap` has trimmed aren't included.
+  case item.kind
+  of dikHE:
+    privateAccess(HEBitmapObj)
+    let he = item.he
+    assert(he.mask.len > 0, "rawBits needs an image with a mask")
+
+    proc bits(bytes: var seq[uint8]): RawBits =
+      RawBits(
+        data: cast[ptr UncheckedArray[uint8]](addr bytes[0]),
+        width: he.boundsSize.x,
+        height: he.boundsSize.y,
+        rowbytes: he.rowbytes,
+      )
+
+    return (he.data.bits, he.mask.bits)
+  of dikLCD:
+    let mask = item.lcd.getBitmapMask()
+    assert(not mask.isNil, "rawBits needs an image with a mask")
+    return (item.lcd.getDataObj().rawBits, mask.getDataObj().rawBits)
 
 proc coversScreen(item: DrawItem): bool =
   ## True when drawing this item alone repaints the entire framebuffer,

@@ -130,6 +130,10 @@ proc setImage*(d: Drawable, img: HEBitmap) {.inline.} =
   d.drawItem.setImage(img)
   d.stale = true
 
+proc setImage*(d: Drawable, source: DrawItem) {.inline.} =
+  d.drawItem.setImage(source)
+  d.stale = true
+
 iterator linked*(d: Drawable): Drawable {.inline.} =
   var current {.cursor.} = d
   while current != nil:
