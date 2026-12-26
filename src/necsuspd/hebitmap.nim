@@ -229,6 +229,51 @@ proc newHEBitmap*(
   result = HEBitmap(size: ivec2(width, height))
   result.buildHEBitmap(srcPixels, srcRowbytes, maskPixels, maskRowbytes, hasMask)
 
+proc blendWord(dst: var seq[uint8], offset: int32, word: uint32) {.inline.} =
+  let target = cast[ptr uint32](addr dst[offset])
+  target[] = target[] or bswap32(word)
+
+proc blendShifted(dst: var seq[uint8], offset: int32, word, shift: uint32) {.inline.} =
+  ## Writes a word `shift` pixels to the right of the one at `offset`
+  dst.blendWord(offset, shr32(word, shift))
+  # Only set when it has pixels in it, which also keeps it from passing the row's end
+  let overflow = shl32(word, 32'u32 - shift)
+  if overflow != 0:
+    dst.blendWord(offset + 4, overflow)
+
+proc copy*(src: HEBitmap, padding: int32 = 0): HEBitmap =
+  ## Copies a bitmap, optionally adding `padding` transparent pixels on every side.
+  ## The copy looks the same but is stored in full: it always has a mask, and its
+  ## bounds aren't trimmed, so there is storage behind every pixel.
+  assert(padding >= 0)
+  let size = src.size + ivec2(padding * 2, padding * 2)
+  let rowbytes = ((size.x + 31) div 32) * 4
+  result = HEBitmap(
+    size: size,
+    boundsSize: size,
+    rowbytes: rowbytes,
+    data: newSeq[uint8](rowbytes * size.y),
+    mask: newSeq[uint8](rowbytes * size.y),
+  )
+
+  let origin = src.boundsCoords + ivec2(padding, padding)
+  let shift = cast[uint32](origin.x mod 32)
+
+  for y in 0'i32 ..< src.boundsSize.y:
+    let dstRow = (origin.y + y) * rowbytes + origin.x div 32 * 4
+    for offset in countup(0'i32, src.rowbytes - 4, 4):
+      let srcOffset = y * src.rowbytes + offset
+      let inBounds =
+        clipRight(0'u32, high(uint32), min(src.boundsSize.x - offset * 8, 32))
+      let mask =
+        if src.isOpaque:
+          inBounds
+        else:
+          bswap32(cast[ptr uint32](addr src.mask[srcOffset])[]) and inBounds
+      let data = bswap32(cast[ptr uint32](addr src.data[srcOffset])[]) and mask
+      result.mask.blendShifted(dstRow + offset, mask, shift)
+      result.data.blendShifted(dstRow + offset, data, shift)
+
 proc fromLCDBitmap*(src: LCDBitmap): HEBitmap =
   privateAccess(PlaydateGraphics)
   privateAccess(BitmapDataObj)

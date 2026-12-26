@@ -393,3 +393,61 @@ suite "toBytes/seqFromBytes":
   test "seqFromBytes raises ValueError on empty buffer":
     expect ValueError:
       discard seqFromBytes(newSeq[byte](0))
+
+suite "copy":
+  privateAccess(HEBitmapObj)
+
+  proc isSet(bytes: seq[uint8], rowbytes, x, y: int32): bool =
+    (bytes[y * rowbytes + x div 8] and (0x80'u8 shr (x mod 8))) != 0
+
+  proc build(width, height: int32, inMask: proc(x, y: int32): bool): HEBitmap =
+    ## Every third pixel is white
+    let rowbytes = (width + 7) div 8
+    var data, mask = newSeq[uint8](rowbytes * height)
+    for y in 0'i32 ..< height:
+      for x in 0'i32 ..< width:
+        let bit = 0x80'u8 shr (x mod 8)
+        if (x + y) mod 3 == 0:
+          data[y * rowbytes + x div 8] = data[y * rowbytes + x div 8] or bit
+        if inMask != nil and inMask(x, y):
+          mask[y * rowbytes + x div 8] = mask[y * rowbytes + x div 8] or bit
+    newHEBitmap(width, height, data, rowbytes, mask, rowbytes, inMask != nil)
+
+  proc verify(width, height, padding: int32, inMask: proc(x, y: int32): bool) =
+    let padded = build(width, height, inMask).copy(padding)
+    check padded.size == ivec2(width + padding * 2, height + padding * 2)
+    check padded.boundsSize == padded.size
+    var mismatches = 0
+    for y in 0'i32 ..< padded.size.y:
+      for x in 0'i32 ..< padded.rowbytes * 8:
+        let srcX = x - padding
+        let srcY = y - padding
+        let opaque =
+          srcX in 0'i32 ..< width and srcY in 0'i32 ..< height and
+          (inMask == nil or inMask(srcX, srcY))
+        if padded.mask.isSet(padded.rowbytes, x, y) != opaque:
+          mismatches += 1
+        if padded.data.isSet(padded.rowbytes, x, y) !=
+            (opaque and (srcX + srcY) mod 3 == 0):
+          mismatches += 1
+    check mismatches == 0
+
+  test "keeps every pixel in place":
+    # The mask leaves uneven margins, so that the bounds get trimmed
+    for width in [20'i32, 32, 45, 64, 70]:
+      for padding in [0'i32, 1, 13, 32, 40]:
+        verify(width, 24, padding) do(x, y: int32) -> bool:
+          x in 5'i32 ..< width - 2 and y in 3'i32 ..< 20 and (x * y) mod 5 != 0
+
+  test "gives an opaque bitmap a mask":
+    for width in [20'i32, 32, 45, 64, 70]:
+      for padding in [0'i32, 1, 13, 32, 40]:
+        verify(width, 10, padding, nil)
+
+  test "defaults to no padding, and shares nothing with the source":
+    let source = build(20, 10, nil)
+    let copied = source.copy()
+    check copied.size == source.size
+    check copied.data == source.data
+    copied.data[0] = not copied.data[0]
+    check copied.data != source.data
