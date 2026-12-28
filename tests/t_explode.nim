@@ -119,3 +119,55 @@ suite "Explode":
         let before = drawable.toTopLeft
         discard newExplosion(drawable, 20, 7)
         check drawable.toTopLeft == before - ivec2(20, 20)
+
+suite "Implode":
+  test "Pixels move inward":
+    for seed in 1 .. 20:
+      let drawable = newDrawable(64, 64)
+      let implosion = newExplosion(drawable, 0, seed, direction = Implode)
+      let before = drawable.image.spread
+      for _ in 1 .. 20:
+        implosion.update(drawable)
+      check drawable.image.count > 0
+      check drawable.image.spread < before * 0.6
+
+  test "Pixels gather at the center":
+    for seed in 1 .. 20:
+      let drawable = newDrawable(64, 64)
+      let implosion = newExplosion(drawable, 0, seed, direction = Implode)
+      for _ in 1 .. 15:
+        implosion.update(drawable)
+      var total = vec2(0, 0)
+      for y in 0'i32 ..< 64:
+        for x in 0'i32 ..< 64:
+          if drawable.image.isOpaqueAt(x, y):
+            total += vec2(x.float32, y.float32)
+      let middle = total / drawable.image.count.float32
+      check abs(middle.x - 31.5) < 5
+      check abs(middle.y - 31.5) < 5
+
+  test "The image and mask move together":
+    for push in [1'i32, 7, 31]:
+      let drawable = newDrawable(32, 32)
+      let implosion = newExplosion(drawable, 16, 99, push, Implode)
+      for _ in 1 .. 10:
+        implosion.update(drawable)
+        for i, value in drawable.image.mask:
+          check (value and not drawable.image.data[i]) == 0
+
+  test "Storage past the end of a row is never pulled in":
+    let drawable = newDrawable(37, 20)
+    let implosion = newExplosion(drawable, 0, 5, push = 3, direction = Implode)
+    for value in drawable.image.mask.mitems:
+      value = 0
+    for y in 0'i32 ..< 20:
+      for x in 37'i32 ..< 64:
+        drawable.image.mask[y * drawable.image.rowbytes + x div 8].setBit(7 - x mod 8)
+    for _ in 1 .. 40:
+      implosion.update(drawable)
+      check drawable.image.count == 0
+
+  test "Images smaller than the push distance":
+    let drawable = newDrawable(5, 3)
+    newExplosion(drawable, 0, 0, push = 31, direction = Implode).update(drawable)
+    check drawable.image.count == 0

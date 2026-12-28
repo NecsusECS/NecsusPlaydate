@@ -14,19 +14,22 @@ proc prepareExplosion*(
     padding: int32,
     push: ExplosionPush = 2,
     rate: DissolveRate = 4,
+    direction: ExplosionDirection = Explode,
 ): (Explosion, Dissolve) =
   ## Gives a drawable a padded copy of its image to destroy, and returns the effects that
   ## destroy it.
-  ## * `padding` is the space added to every side for the debris to fly into
+  ## * `padding` is the space added to every side for the debris to fly into. An
+  ##   implosion doesn't need any, and collapses more slowly the more it is given
   ## * `push` is how far the pixels at the edge move with each step
   ## * `rate` sets the odds of a pixel vanishing in each step to `1 / 2^rate`
+  ## * `direction` picks between an explosion and an implosion
   # The original may belong to a pool, so it has to be returned undamaged. Hiding it
   # rather than removing it leaves it registered, as the pool expects.
   let original = drawable[]
   drawable[] = original.copyPadded(padding)
   original.visible = false
   (
-    newExplosion(random().randomUint32.int64, push),
+    newExplosion(random().randomUint32.int64, push, direction),
     newDissolve(random().randomUint32.int64, rate),
   )
 
