@@ -1,10 +1,8 @@
 import
   std/[options, unittest],
   necsus,
-  necsuspd/[anim, dissolve, drawable, explode, explodeEntity, hebitmap],
+  necsuspd/[dissolve, drawable, explode, explodeEntity, hebitmap],
   helpers
-
-# Separate from `t_explodeEntity`, as two apps in one module can't share an event system
 
 proc newFrames(): ref seq[HEBitmap] =
   var pixels = newSeq[uint8](4 * 32)
@@ -25,13 +23,13 @@ proc runner(tick: proc(): void) =
 
 proc startExplosion(
     tickId: TickId,
-    spawn: FullSpawn[(Tag, Drawable, Anim)],
+    spawn: Spawn[(Tag, Drawable, Explosion, Dissolve)],
     spawnDissolve: Spawn[(Tag, Drawable, Dissolve)],
-    explode: Outbox[ExplodeEntity],
 ) =
   if tickId() == 1:
-    let (drawable, anim) = newHESheet(frames, newAnimationDef(), FirstLayer)
-    explode(explodeEntity(spawn.with("exploding", drawable, anim), 8, rate = 1))
+    var drawable = newHEDrawable(frames[0], FirstLayer, AnchorMiddle)
+    let (explosion, dissolve) = prepareExplosion(addr drawable, 8, rate = 1)
+    spawn.with("exploding", drawable, explosion, dissolve)
     let other = newHEDrawable(frames[0], FirstLayer, AnchorMiddle)
     spawnDissolve.with("dissolving", other, newDissolve(other, 1, 1))
 
@@ -56,7 +54,7 @@ proc checkDeleted(
         check dissolve.isDone
 
 proc testApp() {.
-  necsus(runner, [~startExplosion, ~explodeEntities, ~checkDeleted], newNecsusConf())
+  necsus(runner, [~startExplosion, ~deleteExploded, ~checkDeleted], newNecsusConf())
 .}
 
 testApp()

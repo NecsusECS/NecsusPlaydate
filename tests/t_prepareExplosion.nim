@@ -36,13 +36,13 @@ proc runner(tick: proc(): void) =
 proc exploder(
     tickId: TickId,
     spawn: FullSpawn[(Tag, Drawable, Anim, Handle[AnimSheet])],
-    spawnStill: FullSpawn[(Tag, Drawable)],
     eid: Local[EntityId],
     original: Local[Drawable],
     current: Local[Drawable],
     child: Local[Drawable],
     find: Lookup[(Drawable, Option[Anim], Option[Explosion], Option[Dissolve])],
-    explode: Outbox[ExplodeEntity],
+    findDrawable: Lookup[(ptr Drawable,)],
+    swap: Swap[(Explosion, Dissolve), (Anim,)],
     delete: Delete,
 ) =
   case tickId().int
@@ -53,14 +53,13 @@ proc exploder(
     sheet.drawable.link = child.getOrRaise
     original := sheet.drawable
     eid := spawn.with("pooled", sheet.drawable, sheet.anim, handle)
-    explode(explodeEntity(eid.getOrRaise, padding = 8))
-    # Has no animation, so should be left alone
-    explode(explodeEntity(spawnStill.with("still", newDrawable("a", 8, 8)), 8))
+    let (drawable) = findDrawable(eid.getOrRaise).get
+    eid.getOrRaise.swap(drawable.prepareExplosion(padding = 8))
   of 2:
     let (drawable, anim, explosion, dissolve) = find(eid.getOrRaise).get
     let before = original.getOrRaise
     current := drawable
-    test "The animation is swapped for the effects":
+    test "The effects can replace the animation in one swap":
       check anim.isNone
       check explosion.isSome
       check dissolve.isSome
@@ -73,14 +72,10 @@ proc exploder(
       check drawable.toTopLeft == before.toTopLeft - ivec2(8, 8)
       check drawable.zIndex == before.zIndex
       check drawable.link == child.getOrRaise
-    # Already exploding, so this should do nothing
-    explode(explodeEntity(eid.getOrRaise, padding = 8))
   of 3:
     let (drawable, _, _, _) = find(eid.getOrRaise).get
-    test "Exploding twice does not restart the explosion":
+    test "The effects run on the copy":
       check drawable == current.getOrRaise
-      check drawable.dimens == ivec2(48, 48)
-    test "The effects run":
       let image = drawable.drawItem.he
       var white = 0
       for value in image.mask:
@@ -99,15 +94,8 @@ proc exploder(
       check sheet.drawable.drawItem.he == frames[0]
       check frames[0].isOpaque
 
-proc stillAlive(tickId: TickId, still: Query[(Tag, Drawable, Not[Explosion])]) =
-  if tickId() == 4:
-    test "Entities without an animation are ignored":
-      check still.len == 1
-      for (_, drawable, _) in still:
-        check drawable.dimens == ivec2(8, 8)
-
 proc testApp() {.
-  necsus(runner, [~exploder, ~explodeEntities, ~stillAlive], newNecsusConf())
+  necsus(runner, [~exploder, ~updateExplosions, ~updateDissolves], newNecsusConf())
 .}
 
 testApp()
