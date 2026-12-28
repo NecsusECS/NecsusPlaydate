@@ -14,8 +14,8 @@ import
 const
   ROTATIONS = 64'i32 ## The number of rotations for game objects to generate
 
-  HISTORY_SIZE* = 3'i32
-    ## How many recently-visited rotation buckets are remembered to avoid flip-flopping
+  HISTORY_SIZE* = 5'i32
+    ## How many recently-abandoned rotation buckets are remembered to avoid flip-flopping
 
 type
   RotAnimDef*[SheetId, Anims, Keyframes] = object
@@ -219,17 +219,13 @@ proc chooseAngleBucket(angle: FixedPoint): int32 =
 proc stickyAngleBucket*(angle: FixedPoint, history: var BucketHistory): int32 =
   ## Chooses the rotation bucket to use for `angle`, refusing to flip back to a
   ## recently-abandoned bucket. This prevents flickering across a bucket boundary.
-  ## Only a change of bucket is recorded, so an abandoned bucket stays blocked
-  ## until the object has moved through `HISTORY_SIZE` other buckets.
+  ## Always recording the outcome (even when unchanged) lets an old bucket age
+  ## out of history, so a genuine switch back is still allowed eventually.
   result = angle.chooseAngleBucket()
-  let current = history.entries[(history.nextIdx + HISTORY_SIZE - 1) mod HISTORY_SIZE]
   for i in 0 ..< history.used:
     if history.entries[i] == result:
-      result = current
+      result = history.entries[(history.nextIdx + HISTORY_SIZE - 1) mod HISTORY_SIZE]
       break
-
-  if history.used > 0 and result == current:
-    return
 
   history.entries[history.nextIdx] = result
   history.nextIdx = (history.nextIdx + 1) mod HISTORY_SIZE
