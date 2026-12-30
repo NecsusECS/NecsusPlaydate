@@ -145,6 +145,13 @@ proc modify*(
   result.anchor = anchor
   result.flipY = flipY
 
+proc flippedY*(def: AnimationDef): AnimationDef =
+  ## A copy of an animation, flipped vertically from however it was drawn before. The
+  ## anchor isn't flipped.
+  result = new(AnimationDef)
+  result[] = def[]
+  result.flipY = not def.flipY
+
 proc def*(a: Anim | ptr Anim): AnimationDef =
   a.def
 

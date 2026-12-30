@@ -27,3 +27,12 @@ suite "Animation definitions":
     check(defs[Second][Selected].sheet == objs[Second][Selected].sheet)
     check(defs[First][Selected] != nil)
     check(cast[pointer](defs[First][Normal]) != cast[pointer](defs[First][Selected]))
+
+  test "flippedY flips a copy, leaving the original alone":
+    let def = animation(SheetA, 0.1, 0'i32 .. 2'i32, AnchorTopLeft)
+    let flipped = def.flippedY
+    check(flipped.flipY)
+    check(not def.flipY)
+    check(flipped.frames.len == 3)
+    check(flipped.anchor == def.anchor)
+    check(not flipped.flippedY.flipY)
